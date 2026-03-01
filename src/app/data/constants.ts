@@ -1,0 +1,18 @@
+export const MBTI_TO_ID: Record<string, string> = {
+    "ESTJ": "result_estj",
+    "ESTP": "result_estp",
+    "ESFJ": "result_esfj",
+    "ESFP": "result_esfp",
+    "ENTJ": "result_entj",
+    "ENTP": "result_entp",
+    "ENFJ": "result_enfj",
+    "ENFP": "result_enfp",
+    "ISTJ": "result_istj",
+    "ISTP": "result_istp",
+    "ISFJ": "result_isfj",
+    "ISFP": "result_isfp",
+    "INTJ": "result_intj",
+    "INTP": "result_intp",
+    "INFJ": "result_infj",
+    "INFP": "result_infp",
+};
