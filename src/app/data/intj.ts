@@ -108,7 +108,7 @@ export const intjData: MBTIResultData = {
       ]
     },
     repel: {
-      title: "相克属性",
+      title: "死党属性",
       characters: [
         { name: "大锅关东煮", image: DaGuoGuanDongZhu },
         { name: "豪华刺身拼盘", image: HaoHuaCiShenPinPan }

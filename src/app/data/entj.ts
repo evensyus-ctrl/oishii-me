@@ -110,7 +110,7 @@ export const entjData: MBTIResultData = {
       ]
     },
     repel: {
-      title: "相克属性",
+      title: "死党属性",
       characters: [
         { name: "暖心味噌汤", image: NuanXinWeiZengTang },
         { name: "流心大福", image: LiuXinDaFu }

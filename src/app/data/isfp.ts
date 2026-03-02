@@ -108,7 +108,7 @@ export const isfpData: MBTIResultData = {
       ]
     },
     repel: {
-      title: "相克属性",
+      title: "死党属性",
       characters: [
         { name: "极品海胆", image: JiPinHaiDan },
         { name: "爆浆章鱼烧", image: BaoJiangZhangYuShao }

@@ -110,7 +110,7 @@ export const enfpData: MBTIResultData = {
       ]
     },
     repel: {
-      title: "相克属性",
+      title: "死党属性",
       characters: [
         { name: "手作饭团", image: ShouZuoFanTuan },
         { name: "手握寿司", image: ShouWoShouSi }

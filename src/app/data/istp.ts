@@ -109,7 +109,7 @@ export const istpData: MBTIResultData = {
       ]
     },
     repel: {
-      title: "相克属性",
+      title: "死党属性",
       characters: [
         { name: "浓郁豚骨拉面", image: NongYuTunGuLaMian },
         { name: "惊喜鲷鱼烧", image: JingXiDiaoYuShao }

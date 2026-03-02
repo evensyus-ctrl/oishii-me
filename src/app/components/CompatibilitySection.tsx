@@ -321,7 +321,7 @@ export function CompatibilitySection({ nickname = "IP名字" }: { nickname?: str
         <div className="absolute left-[197.05px] top-0 h-[102.998px] w-[196.046px] overflow-clip rounded-tl-[16px] bg-[#fdf2f8]">
             <div className="absolute left-[16.99px] top-[40.01px] size-[43.994px]">
                 <p className="absolute left-0 top-[-10.05px] w-[32px] whitespace-pre-wrap font-['Noto_Sans_SC',sans-serif] text-[16px] font-bold leading-[22px] text-[#140000]">
-                    相克属性
+                    死党属性
                 </p>
             </div>
             <div className="absolute left-[70px] top-[10px] flex h-[74.384px] w-[115.987px] content-stretch items-start gap-[11.997px]">

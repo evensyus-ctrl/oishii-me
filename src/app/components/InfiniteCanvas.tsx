@@ -121,9 +121,9 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
     if (containerRef.current) {
         // Calculate initial scale based on screen size to show more context
         // Default was 1, which might be too zoomed in on mobile
-        // Let's try 0.6 on mobile, 0.8 on desktop as a start
+        // Let's try 0.3 on mobile, 0.65 on desktop as a start to see more photos
         const isMobile = window.innerWidth < 768;
-        const initialScale = isMobile ? 0.6 : 0.8;
+        const initialScale = isMobile ? 0.3 : 0.65;
         
         setOffset({ 
             x: window.innerWidth / 2, 
@@ -468,7 +468,7 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
 
                             {/* Repel */}
                             <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="text-white text-xs font-bold shrink-0">相克</span>
+                                <span className="text-white text-xs font-bold shrink-0">死党</span>
                                 <div className="flex -space-x-1.5">
                                     {userData.compatibility.repel.characters.map((char, i) => {
                                         const charData = findDataByCharName(char.name);

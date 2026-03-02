@@ -112,7 +112,7 @@ export const istjData: MBTIResultData = {
       ]
     },
     repel: {
-      title: "相克属性",
+      title: "死党属性",
       characters: [
         { name: "惊喜鲷鱼烧", image: JingXiDiaoYuShao },
         { name: "爆浆章鱼烧", image: BaoJiangZhangYuShao }

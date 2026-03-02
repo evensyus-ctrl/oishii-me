@@ -108,7 +108,7 @@ export const esfjData: MBTIResultData = {
       ]
     },
     repel: {
-      title: "相克属性",
+      title: "死党属性",
       characters: [
         { name: "冰镇荞麦面", image: BingZhenQiaoMaiMian },
         { name: "超冲芥末", image: ChaoChongJieMo }

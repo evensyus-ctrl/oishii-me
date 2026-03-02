@@ -91,7 +91,7 @@ export interface MBTIResultData {
       characters: { name: string; image: string }[];
     };
     repel: {
-      title: string; // "相克属性"
+      title: string; // "死党属性"
       characters: { name: string; image: string }[];
     };
   };

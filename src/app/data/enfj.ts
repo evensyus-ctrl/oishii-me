@@ -108,7 +108,7 @@ export const enfjData: MBTIResultData = {
       ]
     },
     repel: {
-      title: "相克属性",
+      title: "死党属性",
       characters: [
         { name: "手握寿司", image: ShouWoShouSi },
         { name: "超冲芥末", image: ChaoChongJieMo }

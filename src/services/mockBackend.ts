@@ -111,36 +111,56 @@ export const mockBackend = {
             
         const publicPhotoUrl = publicUrlData.publicUrl;
 
-        // 3. Calculate Position - Improved Spiral Logic with Randomness Check
-        const { count } = await supabase.from('photos').select('*', { count: 'exact', head: true });
-        const index = count || 0;
+        // 3. Calculate Position - Random with Collision Avoidance
         
-        // Use a larger spread and more randomness to prevent overlap
-        // Spiral formula: x = r * cos(theta), y = r * sin(theta)
-        // theta = index * golden_angle
-        const goldenAngle = 137.5 * (Math.PI / 180);
-        const theta = index * goldenAngle;
-        const spread = 280; // Increased spread
-        const radius = spread * Math.sqrt(index + 1);
-        
-        // Stronger random noise (-150 to +150)
-        const noiseX = (Math.random() - 0.5) * 300;
-        const noiseY = (Math.random() - 0.5) * 300;
-        
-        // Bound to a maximum radius to keep items within reasonable view
-        // Max radius for e.g. 100 items ~ 280 * 10 = 2800px.
-        // We can clamp it if needed, but for infinite canvas it's fine.
-        
-        let finalX = radius * Math.cos(theta) + noiseX;
-        let finalY = radius * Math.sin(theta) + noiseY;
-        
-        // Safety Check: Ensure not too far (e.g. keep within 4000x4000 area)
-        // Canvas is 4000 size, so -2000 to 2000.
-        const LIMIT = 1800; 
-        if (finalX > LIMIT) finalX = LIMIT - Math.random() * 500;
-        if (finalX < -LIMIT) finalX = -LIMIT + Math.random() * 500;
-        if (finalY > LIMIT) finalY = LIMIT - Math.random() * 500;
-        if (finalY < -LIMIT) finalY = -LIMIT + Math.random() * 500;
+        // Fetch existing positions to check for overlap
+        // We only need x, y from the latest 200 photos to avoid immediate clutter
+        const { data: existingPhotos } = await supabase
+            .from('photos')
+            .select('x, y')
+            .order('created_at', { ascending: false })
+            .limit(200);
+
+        const LIMIT = 1800; // Canvas boundary
+        const MIN_DISTANCE = 350; // Minimum distance between photo centers
+        let finalX = 0;
+        let finalY = 0;
+        let validPosition = false;
+        let attempts = 0;
+        const maxAttempts = 50;
+
+        while (!validPosition && attempts < maxAttempts) {
+            // Generate random position
+            const x = (Math.random() - 0.5) * 2 * LIMIT;
+            const y = (Math.random() - 0.5) * 2 * LIMIT;
+            
+            // Check collision
+            let collision = false;
+            if (existingPhotos && existingPhotos.length > 0) {
+                for (const photo of existingPhotos) {
+                    const dx = x - photo.x;
+                    const dy = y - photo.y;
+                    const distance = Math.sqrt(dx*dx + dy*dy);
+                    if (distance < MIN_DISTANCE) {
+                        collision = true;
+                        break;
+                    }
+                }
+            }
+            
+            if (!collision) {
+                finalX = x;
+                finalY = y;
+                validPosition = true;
+            }
+            attempts++;
+        }
+
+        // Fallback if no valid position found after max attempts
+        if (!validPosition) {
+             finalX = (Math.random() - 0.5) * 2 * LIMIT;
+             finalY = (Math.random() - 0.5) * 2 * LIMIT;
+        }
 
         // 4. Insert into 'photos' table
         const { data: userData } = await supabase

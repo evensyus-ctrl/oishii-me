@@ -109,7 +109,7 @@ export const infjData: MBTIResultData = {
       ]
     },
     repel: {
-      title: "相克属性",
+      title: "死党属性",
       characters: [
         { name: "脆爽天妇罗", image: ShuangCuiTianFuLuo },
         { name: "九宫格便当", image: JiuGongGeBianDang }
