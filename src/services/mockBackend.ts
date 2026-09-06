@@ -1,5 +1,9 @@
 import { v4 as uuidv4 } from 'uuid';
-import { supabase } from '../app/services/supabase';
+import {
+  supabase,
+  SUPABASE_PUBLISHABLE_KEY,
+  SUPABASE_URL,
+} from '../app/services/supabase';
 
 // Types
 export interface UserProfile {
@@ -235,15 +239,55 @@ export const mockBackend = {
 
   // 6. Get Canvas Feed
   async getCanvas(): Promise<CanvasItem[]> {
-    const { data, error } = await supabase
-        .from('photos')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(100); // Limit to latest 100 for performance
+    // This is a public gallery, so read it directly through PostgREST instead of
+    // waiting for the Supabase Auth client. The latter can be held up by stale
+    // browser session state on an already-open production tab.
+    const endpoint = new URL(`${SUPABASE_URL}/rest/v1/photos`);
+    endpoint.searchParams.set('select', '*');
+    endpoint.searchParams.set('order', 'created_at.desc');
+    endpoint.searchParams.set('limit', '100');
 
-    if (error) {
-        console.error('Fetch canvas error:', error);
-        return [];
+    let data: any[] | null = null;
+    let lastError: unknown = null;
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 8000);
+
+      try {
+        const response = await fetch(endpoint.toString(), {
+          headers: {
+            apikey: SUPABASE_PUBLISHABLE_KEY,
+            Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+          },
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(`Canvas request failed with status ${response.status}`);
+        }
+
+        const payload = await response.json();
+        if (!Array.isArray(payload)) {
+          throw new Error('Canvas response was not a list');
+        }
+
+        data = payload;
+        break;
+      } catch (error) {
+        lastError = error;
+        if (attempt < 2) {
+          await new Promise(resolve => window.setTimeout(resolve, 350 * (attempt + 1)));
+        }
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    }
+
+    if (!data) {
+      console.error('Fetch canvas error:', lastError);
+      throw lastError instanceof Error ? lastError : new Error('Failed to load canvas');
     }
 
     // Convert DB snake_case to frontend camelCase

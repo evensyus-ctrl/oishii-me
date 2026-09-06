@@ -31,6 +31,7 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
   const [draftPhoto, setDraftPhoto] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<VisualCanvasItem | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Canvas State
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -46,23 +47,28 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
   const trashRef = useRef<HTMLDivElement>(null);
   const dragStartRef = useRef({ x: 0, y: 0 }); // Screen coordinates
   const itemDragStartRef = useRef({ x: 0, y: 0 }); // Item local coordinates
+  const hasPositionedInitialViewRef = useRef(false);
 
   // Load Canvas Items
-  const loadCanvas = async () => {
+  const loadCanvas = async (showLoading = false) => {
+    if (showLoading) setLoading(true);
+
     try {
         const data = await mockBackend.getCanvas();
         console.log('InfiniteCanvas loaded data:', data); // Debug log
         
         // Remove filter to see EVERYTHING
         // const validData = data.filter(item => item && item.photoUrl);
-        const validData = data.map((item) => ({
+        const validData = data
+          .filter((item) => item && item.id && item.photoUrl)
+          .map((item) => ({
           ...item,
           // Ensure defaults if missing (though backend sets them)
           x: item.x ?? 0,
           y: item.y ?? 0,
           rotation: item.rotation ?? 0,
           scale: item.scale ?? 1
-        })); 
+        }));
         
         console.log('Valid data to render:', validData); // Debug log valid items
 
@@ -101,17 +107,31 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
             // Combine: Backend Data + Local Only Items
             return [...localOnlyItems, ...validData];
         });
+
+        setLoadError(null);
         
         return validData;
     } catch (e) {
         console.error("Failed to load canvas", e);
+        setLoadError('暂时没能连接到照片墙，请重试');
         return [];
+    } finally {
+        setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadCanvas();
-    centerCanvas();
+    const initializeCanvas = async () => {
+        const data = await loadCanvas(true);
+
+        if (data.length > 0) {
+            fitCanvasToItems(data);
+        } else {
+            centerCanvas();
+        }
+    };
+
+    initializeCanvas();
 
     // Auto-refresh every 5 seconds
     const interval = setInterval(() => {
@@ -135,6 +155,53 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
         });
         setScale(initialScale);
     }
+  };
+
+  const fitCanvasToItems = (canvasItems: VisualCanvasItem[]) => {
+    if (!containerRef.current || hasPositionedInitialViewRef.current || canvasItems.length === 0) {
+        return;
+    }
+
+    const viewportWidth = containerRef.current.clientWidth || window.innerWidth;
+    const viewportHeight = containerRef.current.clientHeight || window.innerHeight;
+    const isMobile = viewportWidth < 768;
+    const topSafeArea = user.mbti ? (isMobile ? 150 : 180) : 32;
+    const bottomSafeArea = 108;
+    const horizontalPadding = isMobile ? 24 : 48;
+    const cardWidth = isMobile ? 220 : 260;
+    const cardHeight = isMobile ? 300 : 340;
+
+    const xs = canvasItems.map(item => item.x);
+    const ys = canvasItems.map(item => item.y);
+    const minX = Math.min(...xs) - cardWidth / 2;
+    const maxX = Math.max(...xs) + cardWidth / 2;
+    const minY = Math.min(...ys) - cardHeight / 2;
+    const maxY = Math.max(...ys) + cardHeight / 2;
+    const contentWidth = Math.max(maxX - minX, cardWidth);
+    const contentHeight = Math.max(maxY - minY, cardHeight);
+    const availableWidth = Math.max(viewportWidth - horizontalPadding * 2, 240);
+    const availableHeight = Math.max(viewportHeight - topSafeArea - bottomSafeArea, 260);
+    const targetScale = Math.max(
+        0.1,
+        Math.min(isMobile ? 0.34 : 0.45, availableWidth / contentWidth, availableHeight / contentHeight)
+    );
+    const contentCenterX = (minX + maxX) / 2;
+    const contentCenterY = (minY + maxY) / 2;
+    const viewportCenterY = topSafeArea + availableHeight / 2;
+
+    setScale(targetScale);
+    setOffset({
+        x: viewportWidth / 2 - contentCenterX * targetScale,
+        y: viewportCenterY - contentCenterY * targetScale,
+    });
+    hasPositionedInitialViewRef.current = true;
+  };
+
+  const handleRetryLoad = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    hasPositionedInitialViewRef.current = false;
+    const data = await loadCanvas(true);
+    if (data.length > 0) fitCanvasToItems(data);
   };
 
   const focusOnItem = (x: number, y: number) => {
@@ -448,6 +515,59 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
             );
           })}
       </div>
+
+      {/* Data loading feedback: never leave users with an unexplained blank canvas. */}
+      <AnimatePresence>
+        {loading && items.length === 0 && (
+            <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none"
+            >
+                <div className="bg-white/90 border-2 border-[#23425E]/15 shadow-lg rounded-3xl px-6 py-4 flex items-center gap-3 text-[#23425E] font-bold">
+                    <span className="animate-spin text-2xl">🍣</span>
+                    <span>正在读取大家的拍立得…</span>
+                </div>
+            </motion.div>
+        )}
+
+        {!loading && loadError && items.length === 0 && (
+            <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 z-40 flex items-center justify-center px-6"
+            >
+                <div className="bg-white border-2 border-[#23425E] shadow-xl rounded-3xl px-7 py-6 text-center max-w-[320px]">
+                    <div className="text-3xl mb-2">🍙</div>
+                    <p className="text-[#23425E] font-bold mb-4">{loadError}</p>
+                    <button
+                        type="button"
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={handleRetryLoad}
+                        className="rounded-full bg-[#23425E] px-6 py-2.5 text-white font-bold shadow-md hover:brightness-110"
+                    >
+                        重新加载
+                    </button>
+                </div>
+            </motion.div>
+        )}
+
+        {!loading && !loadError && items.length === 0 && (
+            <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 z-30 flex items-center justify-center px-6 pointer-events-none"
+            >
+                <div className="bg-white/90 border-2 border-[#23425E]/15 shadow-lg rounded-3xl px-7 py-5 text-center text-[#23425E]">
+                    <div className="text-3xl mb-2">📸</div>
+                    <p className="font-bold">照片墙还空着，来发布第一张吧</p>
+                </div>
+            </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* UI Overlay - Result Card */}
       {userData && (
