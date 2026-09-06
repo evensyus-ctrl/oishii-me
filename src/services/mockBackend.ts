@@ -16,6 +16,8 @@ export interface CanvasItem {
   nickname?: string; // Add nickname
   photoUrl: string;
   mbti: string;
+  message?: string;
+  contact?: string;
   timestamp: number;
   // Position props
   x: number;
@@ -89,7 +91,11 @@ export const mockBackend = {
   },
 
   // 3. Upload Photo to Canvas (Allow Multiple)
-  async uploadPhoto(userId: string, photoUrl: string): Promise<CanvasItem> {
+  async uploadPhoto(
+    userId: string,
+    photoUrl: string,
+    postDetails: { message?: string; contact?: string } = {}
+  ): Promise<CanvasItem> {
     try {
         // 1. Upload Image to Supabase Storage
         const fileName = `${userId}/${Date.now()}.jpg`;
@@ -176,6 +182,8 @@ export const mockBackend = {
             nickname: userData?.nickname || 'Anonymous',
             photo_url: publicPhotoUrl,
             mbti: userData?.mbti || 'Unknown',
+            message: postDetails.message?.trim() || null,
+            contact: postDetails.contact?.trim() || null,
             x: finalX,
             y: finalY,
             rotation: (Math.random() - 0.5) * 40, // More rotation
@@ -201,6 +209,8 @@ export const mockBackend = {
             nickname: data.nickname,
             photoUrl: data.photo_url,
             mbti: data.mbti,
+            message: data.message || undefined,
+            contact: data.contact || undefined,
             timestamp: new Date(data.created_at).getTime(),
             x: data.x,
             y: data.y,
@@ -244,6 +254,8 @@ export const mockBackend = {
         nickname: item.nickname,
         photoUrl: item.photo_url, // DB: photo_url -> Frontend: photoUrl
         mbti: item.mbti,
+        message: item.message || undefined,
+        contact: item.contact || undefined,
         timestamp: new Date(item.created_at).getTime(),
         x: item.x,
         y: item.y,

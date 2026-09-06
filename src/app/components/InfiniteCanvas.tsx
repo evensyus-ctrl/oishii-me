@@ -2,6 +2,8 @@ import React, { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { mockBackend, CanvasItem, UserProfile } from '../../services/mockBackend';
 import { SelfieBooth } from './SelfieBooth';
+import { PostComposer } from './PostComposer';
+import { PolaroidDetail } from './PolaroidDetail';
 import { mbtiDataMap } from '../data/index';
 
 interface InfiniteCanvasProps {
@@ -26,6 +28,8 @@ const CANVAS_HALF = CANVAS_SIZE / 2;
 export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser }: InfiniteCanvasProps) {
   const [items, setItems] = useState<VisualCanvasItem[]>([]);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [draftPhoto, setDraftPhoto] = useState<string | null>(null);
+  const [selectedItem, setSelectedItem] = useState<VisualCanvasItem | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Canvas State
@@ -148,9 +152,15 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
   const getRandomRotation = () => Math.random() * 20 - 10;
 
   // Handlers
-  const handleUpload = async (photoUrl: string) => {
+  const handlePhotoReady = (photoUrl: string) => {
     setIsCameraOpen(false);
-    const newItem = await mockBackend.uploadPhoto(user.id, photoUrl);
+    setDraftPhoto(photoUrl);
+  };
+
+  const handleUpload = async (details: { message: string; contact: string }) => {
+    if (!draftPhoto) return;
+
+    const newItem = await mockBackend.uploadPhoto(user.id, draftPhoto, details);
     
     // Add random rotation to the new item immediately in frontend
     // Ideally backend should store this, but for now we can apply it locally or update backend
@@ -181,6 +191,8 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
         if (prev.some(i => i.id === newItemVisual.id)) return prev;
         return [newItemVisual, ...prev];
     });
+
+    setDraftPhoto(null);
     
     onRefreshUser();
 
@@ -201,10 +213,9 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
   // Interaction Handlers - SIMPLIFIED: No Dragging, Just Click Effect
   const [startPan, setStartPan] = useState({ x: 0, y: 0 });
 
-  const handleItemClick = (e: React.MouseEvent | React.TouchEvent, itemId: string) => {
-    e.stopPropagation(); // Prevent canvas drag
-    // Add any click effect here if needed, e.g., sound or modal
-    // For now, the motion.div whileTap handles the visual feedback
+  const handleItemClick = (e: React.MouseEvent, item: VisualCanvasItem) => {
+    e.stopPropagation();
+    setSelectedItem(item);
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -386,8 +397,8 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
             return (
                 <motion.div
                     key={item.id}
-                    className={`absolute w-[180px] sm:w-[220px] p-3 pb-8 shadow-xl rounded-md transform origin-center transition-shadow hover:shadow-2xl 
-                        ${isMe ? 'z-50 cursor-move' : 'z-10'} 
+                    className={`absolute w-[180px] sm:w-[220px] p-3 pb-8 shadow-xl rounded-md transform origin-center transition-shadow hover:shadow-2xl cursor-pointer
+                        ${isMe ? 'z-50' : 'z-10'}
                         ${isDraggingThis ? 'z-[100] scale-110 shadow-2xl' : ''}`}
                     // Use initial/animate for Framer Motion to handle transforms correctly
                     initial={{ x: item.x, y: item.y, rotate: item.rotation }}
@@ -403,8 +414,19 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
                         backgroundSize: '10px 10px'
                     }}
                     whileHover={!isDraggingThis ? { scale: isMe ? 1.1 : 1.1, rotate: 0 } : undefined}
-                    onMouseDown={isMe ? (e) => handleItemClick(e, item.id) : undefined}
-                    onTouchStart={isMe ? (e) => handleItemClick(e, item.id) : undefined}
+                    whileTap={{ scale: 0.98, rotate: 0 }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`查看 ${item.nickname || characterName || '用户'} 的拍立得`}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onClick={(e) => handleItemClick(e, item)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedItem(item);
+                        }
+                    }}
                 >
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-8 h-4 bg-white/50 backdrop-blur-sm border border-white/60 shadow-sm transform -rotate-1 pointer-events-none opacity-0" />
                     
@@ -549,7 +571,7 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
 
       {/* Floating Action Button */}
       <AnimatePresence>
-        {!draggingItemId && (
+        {!draggingItemId && !selectedItem && (
             <div className="absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto z-50">
                 <motion.button
                     initial={{ scale: 0, opacity: 0 }}
@@ -576,8 +598,37 @@ export function InfiniteCanvas({ user, onRetakeTest, onViewResult, onRefreshUser
                 characterImage={user.mbti && mbtiDataMap[user.mbti] ? mbtiDataMap[user.mbti].characterImage : undefined}
                 labelColor={user.mbti && mbtiDataMap[user.mbti] ? mbtiDataMap[user.mbti].labelColor : undefined}
                 labelTextColor={user.mbti && mbtiDataMap[user.mbti] ? mbtiDataMap[user.mbti].labelTextColor : undefined}
-                onCapture={handleUpload}
+                onCapture={handlePhotoReady}
                 onCancel={() => setIsCameraOpen(false)}
+            />
+        )}
+      </AnimatePresence>
+
+      {/* Post Editor - opens after taking or choosing a photo */}
+      <AnimatePresence>
+        {draftPhoto && (
+            <PostComposer
+                photoSrc={draftPhoto}
+                characterName={user.mbti && mbtiDataMap[user.mbti] ? mbtiDataMap[user.mbti].characterName : undefined}
+                characterImage={user.mbti && mbtiDataMap[user.mbti] ? mbtiDataMap[user.mbti].characterImage : undefined}
+                accentColor={user.mbti && mbtiDataMap[user.mbti] ? mbtiDataMap[user.mbti].theme.headerLeftBg : undefined}
+                onBack={() => {
+                    setDraftPhoto(null);
+                    setIsCameraOpen(true);
+                }}
+                onCancel={() => setDraftPhoto(null)}
+                onPublish={handleUpload}
+            />
+        )}
+      </AnimatePresence>
+
+      {/* Polaroid Detail Preview */}
+      <AnimatePresence>
+        {selectedItem && (
+            <PolaroidDetail
+                item={selectedItem}
+                personality={mbtiDataMap[selectedItem.mbti]}
+                onClose={() => setSelectedItem(null)}
             />
         )}
       </AnimatePresence>
